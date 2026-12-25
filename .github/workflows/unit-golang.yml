@@ -9,6 +9,7 @@ jobs:
   unit:
     name: Race Tests, Coverage Gate, and Hardened Build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -20,5 +21,8 @@ jobs:
       - name: Setup Nix and Go toolchain
         uses: ./.github/actions/setup-nix-golang
 
-      - name: Run strict Go unit gate
+      - name: Run strict Go unit and binary hardening gate
         run: nix develop --command ./scripts/verify-golang.sh --unit
+
+      - name: Verify reproducible Nix package build
+        run: nix build --no-link

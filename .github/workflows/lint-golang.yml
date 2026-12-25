@@ -9,6 +9,7 @@ jobs:
   lint:
     name: Static Analysis, Format, and Full Git Secret Scan
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:

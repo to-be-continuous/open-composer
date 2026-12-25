@@ -1,0 +1,44 @@
+name: OpenSSF Scorecard
+
+on:
+  branch_protection_rule: {}
+  push:
+    branches:
+      - "main"
+  schedule:
+    - cron: "15 5 * * 3"
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  analysis:
+    name: Scorecard analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write  # Sign OIDC token for OpenSSF Scorecard public result publishing
+      security-events: write  # Upload OpenSSF Scorecard SARIF results to GitHub Security
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run OpenSSF Scorecard
+        uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5  # v2.6.0
+        with:
+          results_file: scorecard.sarif
+          results_format: sarif
+          publish_results: true
+
+      - name: Upload Scorecard SARIF report
+        if: always() && hashFiles('scorecard.sarif') != ''
+        uses: github/codeql-action/upload-sarif@85fbd84f16fa50e45d9220231f4d97196476e3bf  # codeql-bundle-v2.27.7
+        with:
+          sarif_file: scorecard.sarif
+          category: openssf-scorecard

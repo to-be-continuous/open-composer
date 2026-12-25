@@ -1,0 +1,68 @@
+rules:
+  - id: open-composer-no-unsafe-html-template-cast
+    languages: [go]
+    severity: ERROR
+    message: Do not bypass html/template auto-escaping with template.HTML/JS/CSS/URL/HTMLAttr casts.
+    pattern-either:
+      - pattern: template.HTML(...)
+      - pattern: template.HTMLAttr(...)
+      - pattern: template.JS(...)
+      - pattern: template.JSStr(...)
+      - pattern: template.CSS(...)
+      - pattern: template.URL(...)
+    paths:
+      include:
+        - "*.go"
+      exclude:
+        - "policy/"
+
+  - id: open-composer-no-text-template-in-webui
+    languages: [go]
+    severity: ERROR
+    message: Use html/template instead of text/template inside internal/webui.
+    pattern: |
+      import "text/template"
+    paths:
+      include:
+        - "internal/webui/*.go"
+
+  - id: open-composer-no-unsafe-pointer
+    languages: [go]
+    severity: ERROR
+    message: unsafe.Pointer is forbidden in open-composer.
+    pattern: unsafe.Pointer(...)
+    paths:
+      include:
+        - "*.go"
+      exclude:
+        - "policy/"
+
+  - id: open-composer-no-weak-crypto
+    languages: [go]
+    severity: ERROR
+    message: Weak cryptographic primitives (MD5, SHA1, DES, RC4) are forbidden.
+    pattern-either:
+      - pattern: md5.New()
+      - pattern: md5.Sum(...)
+      - pattern: sha1.New()
+      - pattern: sha1.Sum(...)
+      - pattern: des.NewCipher(...)
+      - pattern: rc4.NewCipher(...)
+    paths:
+      include:
+        - "*.go"
+      exclude:
+        - "policy/"
+
+  - id: open-composer-no-raw-file-serving
+    languages: [go]
+    severity: ERROR
+    message: Do not serve raw host files with http.ServeFile or http.Dir; use embed.FS or os.Root.
+    pattern-either:
+      - pattern: http.ServeFile(...)
+      - pattern: http.Dir(...)
+    paths:
+      include:
+        - "*.go"
+      exclude:
+        - "policy/"

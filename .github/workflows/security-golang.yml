@@ -9,9 +9,10 @@ jobs:
   security:
     name: gosec, govulncheck, OSV, Semgrep, Conftest, and Trivy SBOM
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
-      security-events: write  # Upload gosec, osv-scanner, and Trivy SARIF reports
+      security-events: write  # Upload gosec, osv-scanner, Trivy, and golangci-lint SARIF reports
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -21,8 +22,18 @@ jobs:
       - name: Setup Nix and Go toolchain
         uses: ./.github/actions/setup-nix-golang
 
+      - name: Export golangci-lint SARIF report
+        run: nix develop --command golangci-lint run --output.sarif.path=golangci-lint.sarif
+
       - name: Run strict Go security gate
         run: nix develop --command ./scripts/verify-golang.sh --security
+
+      - name: Upload golangci-lint SARIF report
+        if: always() && hashFiles('golangci-lint.sarif') != ''
+        uses: github/codeql-action/upload-sarif@85fbd84f16fa50e45d9220231f4d97196476e3bf  # codeql-bundle-v2.27.7
+        with:
+          sarif_file: golangci-lint.sarif
+          category: golangci-lint
 
       - name: Upload gosec SARIF report
         if: always() && hashFiles('gosec.sarif') != ''
