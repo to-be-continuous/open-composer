@@ -2,47 +2,37 @@ package main
 
 import (
 	"bytes"
-	"errors"
+	"context"
 	"strings"
 	"testing"
-
-	"github.com/to-be-continuous/open-composer/internal/core"
+	"time"
 )
 
-func TestRunCLI(t *testing.T) {
+func TestRunGracefulShutdown(t *testing.T) {
 	t.Parallel()
 
-	t.Run("default arguments", func(t *testing.T) {
-		t.Parallel()
+	ctx, cancel := context.WithTimeout(t.Context(), 150*time.Millisecond)
+	defer cancel()
 
-		var buf bytes.Buffer
-		if err := run(t.Context(), nil, &buf); err != nil {
-			t.Fatalf("run() unexpected error: %v", err)
-		}
-		if got, want := buf.String(), "app:status=ready (active=1)\n"; got != want {
-			t.Fatalf("output = %q, want %q", got, want)
-		}
-	})
+	var logBuf bytes.Buffer
+	err := run(ctx, []string{
+		"-addr", "127.0.0.1:0",
+		"-node-name", "main-test@localhost",
+	}, func(string) string { return "" }, &logBuf)
+	if err != nil {
+		t.Fatalf("run returned unexpected error: %v", err)
+	}
+	if !strings.Contains(logBuf.String(), "open-composer listening") {
+		t.Fatalf("expected startup log message, got %q", logBuf.String())
+	}
+}
 
-	t.Run("custom key and value", func(t *testing.T) {
-		t.Parallel()
+func TestRunRejectsInvalidConfig(t *testing.T) {
+	t.Parallel()
 
-		var buf bytes.Buffer
-		if err := run(t.Context(), []string{"svc:mode", "strict"}, &buf); err != nil {
-			t.Fatalf("run() unexpected error: %v", err)
-		}
-		if !strings.Contains(buf.String(), "svc:mode=strict") {
-			t.Fatalf("output = %q, want substring %q", buf.String(), "svc:mode=strict")
-		}
-	})
-
-	t.Run("invalid key", func(t *testing.T) {
-		t.Parallel()
-
-		var buf bytes.Buffer
-		err := run(t.Context(), []string{"INVALID"}, &buf)
-		if !errors.Is(err, core.ErrInvalidKey) {
-			t.Fatalf("run() error = %v, want %v", err, core.ErrInvalidKey)
-		}
-	})
+	var logBuf bytes.Buffer
+	err := run(t.Context(), []string{"-addr", "invalid"}, func(string) string { return "" }, &logBuf)
+	if err == nil {
+		t.Fatal("expected error for invalid config, got nil")
+	}
 }

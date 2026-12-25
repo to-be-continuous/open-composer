@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} — open-composer</title>
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+  <header>
+    <div class="wrap topbar">
+      <a class="brand" href="/">open-composer <small>Ergo · A2A · MCP</small></a>
+      <nav aria-label="Main navigation">
+        <a href="/"{{if eq .ActiveNav "home"}} aria-current="page"{{end}}>Composer</a>
+        <a href="/agents"{{if eq .ActiveNav "agents"}} aria-current="page"{{end}}>Agents A2A</a>
+        <a href="/proxmox"{{if eq .ActiveNav "proxmox"}} aria-current="page"{{end}}>Proxmox MCP</a>
+        <a href="/.well-known/agent-card.json">AgentCard JSON</a>
+      </nav>
+    </div>
+  </header>
+  <div class="wrap">
+    <main>
+      {{template "content" .}}
+    </main>
+  </div>
+  <footer>
+    <div class="wrap">
+      HTML + CSS only · 0 B JS · strict page budget &le; 48 KB · unified A2A gateway
+    </div>
+  </footer>
+</body>
+</html>

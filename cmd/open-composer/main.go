@@ -1,4 +1,4 @@
-// Command open-composer runs the starter CLI application.
+// Command open-composer runs the unified A2A web orchestrator backed by Ergo and Proxmox MCP.
 package main
 
 import (
@@ -7,64 +7,39 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"time"
+	"os/signal"
+	"syscall"
 
-	"github.com/to-be-continuous/open-composer/internal/core"
+	"github.com/to-be-continuous/open-composer/internal/config"
+	"github.com/to-be-continuous/open-composer/internal/server"
 )
 
-const (
-	defaultKey   = "app:status"
-	defaultValue = "ready"
-)
-
-func run(ctx context.Context, args []string, out io.Writer) error {
-	rawKey := defaultKey
-	if len(args) > 0 && args[0] != "" {
-		rawKey = args[0]
-	}
-
-	val := defaultValue
-	if len(args) > 1 && args[1] != "" {
-		val = args[1]
-	}
-
-	key, err := core.ParseKey(rawKey)
+func run(ctx context.Context, args []string, getenv func(string) string, errOut io.Writer) error {
+	cfg, err := config.Parse(args, getenv)
 	if err != nil {
-		return fmt.Errorf("parse key %q: %w", rawKey, err)
+		return fmt.Errorf("load config: %w", err)
 	}
 
-	janitorCtx, cancel := context.WithCancel(ctx)
-	store := core.NewStore()
-	done := store.StartJanitor(janitorCtx, time.Second)
-	defer func() {
-		cancel()
-		<-done
-	}()
-
-	if err := store.Set(key, val, time.Minute); err != nil {
-		return fmt.Errorf("store key %q: %w", key.String(), err)
+	logger := slog.New(slog.NewTextHandler(errOut, nil))
+	srv, err := server.New(ctx, cfg, server.Options{Logger: logger})
+	if err != nil {
+		return fmt.Errorf("create server: %w", err)
 	}
+	defer srv.Close()
 
-	stored, ok := store.Get(key)
-	if !ok {
-		return fmt.Errorf("read stored key %q: missing", key.String())
-	}
-
-	count := store.Len()
-	store.Delete(key)
-	store.PurgeExpired()
-
-	if _, err := fmt.Fprintf(out, "%s=%s (active=%d)\n", key.String(), stored, count); err != nil {
-		return fmt.Errorf("write output: %w", err)
+	if err := srv.Run(ctx); err != nil {
+		return fmt.Errorf("run server: %w", err)
 	}
 	return nil
 }
 
 func main() {
-	ctx := context.Background()
-	if err := run(ctx, os.Args[1:], os.Stdout); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	err := run(ctx, os.Args[1:], os.Getenv, os.Stderr)
+	stop()
+	if err != nil {
 		logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
-		logger.ErrorContext(ctx, "command failed", slog.Any("error", err))
+		logger.ErrorContext(ctx, "open-composer exited with error", slog.Any("error", err))
 		os.Exit(1)
 	}
 }

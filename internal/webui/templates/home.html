@@ -1,0 +1,63 @@
+{{define "content"}}
+<section class="card">
+  <h1>Unified Agent Composer</h1>
+  <p class="muted">Dispatch prompts to Antigravity, Mistral, or Pi through the Ergo actor tree and unified A2A protocol.</p>
+  {{if .ErrorMessage}}
+  <p class="alert err" role="alert">{{.ErrorMessage}}</p>
+  {{end}}
+  {{if .FlashMessage}}
+  <p class="alert ok" role="status">{{.FlashMessage}}</p>
+  {{end}}
+  <form method="post" action="/compose">
+    <label>
+      Target agent SDK (via A2A)
+      <select name="agent" required>
+        {{range .Agents}}
+        <option value="{{.ID}}"{{if eq $.SelectedAgent (printf "%s" .ID)}} selected{{end}}>{{.Name}} ({{.SDK}} — {{.Mode}})</option>
+        {{end}}
+      </select>
+    </label>
+    <label>
+      Prompt
+      <textarea name="prompt" rows="4" maxlength="4096" required placeholder="Describe a task for Antigravity, Mistral, or Pi...">{{.PromptInput}}</textarea>
+    </label>
+    <button type="submit">Send via A2A</button>
+  </form>
+</section>
+
+<section class="grid" aria-label="Registered agents">
+  {{range .Agents}}
+  <article class="card">
+    <h2>{{.Name}}</h2>
+    <p><span class="badge {{if eq .Mode "remote-a2a"}}ok{{else}}warn{{end}}">{{.Mode}}</span> <span class="mono">{{.SDK}}</span></p>
+    <p class="muted">{{.Description}}</p>
+    <p><a href="{{.CardPath}}">A2A AgentCard</a></p>
+  </article>
+  {{end}}
+</section>
+
+<section class="card">
+  <h2>Proxmox MCP Bridge</h2>
+  <p>
+    Status:
+    <span class="badge {{if eq .Proxmox.State "connected"}}ok{{else if eq .Proxmox.State "error"}}err{{else}}warn{{end}}">{{.Proxmox.State}}</span>
+    {{if .Proxmox.Endpoint}}<span class="mono">{{.Proxmox.Endpoint}}</span>{{else}}<span class="muted">External Proxmox MCP server not configured yet.</span>{{end}}
+  </p>
+  <p><a href="/proxmox">Open Proxmox MCP console &rarr;</a></p>
+</section>
+
+<section class="card">
+  <h2>Recent A2A Tasks</h2>
+  {{if .Tasks}}
+    {{range .Tasks}}
+    <details{{if eq .ID $.HighlightTask}} open{{end}}>
+      <summary><span class="mono">{{.ID}}</span> · {{.AgentID}} · <span class="badge {{if eq .State "completed"}}ok{{else if eq .State "failed"}}err{{else}}warn{{end}}">{{.State}}</span> — {{.PromptPreview}}</summary>
+      <p class="muted mono">{{.CreatedAt}} · mode={{.Mode}}{{if .RemoteTaskID}} · remote={{.RemoteTaskID}}{{end}}</p>
+      <pre class="mono">{{.ResponsePreview}}</pre>
+    </details>
+    {{end}}
+  {{else}}
+    <p class="muted">No tasks dispatched yet. Submit a prompt above or call <span class="mono">POST /a2a</span>.</p>
+  {{end}}
+</section>
+{{end}}
