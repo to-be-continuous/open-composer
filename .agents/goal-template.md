@@ -1,51 +1,51 @@
 # `/goal` Templates — open-composer
 
-Copie l’un des templates ci-dessous avant de lancer un `/goal` long pour limiter la dérive de contexte et garder la validation déterministe.
+Copy one of the templates below before you start a long `/goal`. This limits context drift and keeps validation deterministic.
 
 ---
 
-## 1. `/goal` batch (plusieurs issues)
+## 1. Batch `/goal` (Multiple Issues)
 
 ```markdown
-/goal Traite les issues ouvertes ciblées : <liste d'IDs ou label, max 5>.
+/goal Process the target open issues: <list of IDs or label, max 5>.
 
-Périmètre & délégation :
-- Lis `AGENTS.md` et `.agents/subagent-common.md` avant toute action.
-- Vérifie `agent-state/issues.json` pour éviter les doublons.
-- 1 branche + 1 worktree (`./scripts/new-worktree.sh`) + 1 sous-agent par issue (max 5 en parallèle).
-- Ne modifie pas les mêmes fichiers dans deux sous-agents simultanés.
+Scope and delegation:
+- Read `AGENTS.md` and `.agents/subagent-common.md` before you take any action.
+- Check `agent-state/issues.json` to prevent duplicate work.
+- Use 1 branch, 1 worktree (`./scripts/new-worktree.sh`), and 1 subagent for each issue (max 5 in parallel).
+- Do not edit the same files in two parallel subagents.
 
-Garde-fous :
-- Aucun push direct sur `main`.
-- Aucun auto-merge : ouvre une PR/MR par issue (en *draft* si bloqué).
-- Stoppe une issue après 3 échecs consécutifs sur la même erreur et documente le blocage.
+Guardrails:
+- Do not push directly to `main`.
+- Do not auto-merge. Open one PR/MR for each issue (mark it as *draft* if blocked).
+- Stop an issue after 3 consecutive failures on the same error, and document the blocker.
 
-Critères de fin :
-- `./scripts/verify.sh` retourne `PASS` sur chaque branche.
-- `lefthook run pre-commit` passe sans erreur.
+Completion criteria:
+- `./scripts/verify.sh` returns `PASS` on each branch.
+- `lefthook run pre-commit` passes with no errors.
 
-Rapport final attendu :
-Tableau concis : `Issue | Branche | PR/MR | Verify | Risques / Blocages`.
+Required final report:
+Concise table: `Issue | Branch | PR/MR | Verify | Risks / Blockers`.
 ```
 
 ---
 
-## 2. `/goal` ciblé (une seule tâche ou refacto)
+## 2. Focused `/goal` (Single Task or Refactor)
 
 ```markdown
-/goal <objectif précis en 1 phrase>.
+/goal <clear objective in 1 sentence>.
 
-Contexte :
-- Fichiers / modules concernés : <chemins>.
-- Hors périmètre : <ce qu'il ne faut PAS modifier>.
+Context:
+- Target files or modules: <paths>.
+- Out of scope: <what you must NOT change>.
 
-Contraintes :
-- Travaille sur la branche dédiée `<feat/fix/...>` (pas de push direct sur `main`).
-- Suis les règles de `AGENTS.md`.
-- Stoppe après 3 échecs consécutifs sur la même erreur et explique le blocage.
+Constraints:
+- Work on a dedicated branch `<feat/fix/...>` (do not push directly to `main`).
+- Follow the rules in `AGENTS.md`.
+- Stop after 3 consecutive failures on the same error, and explain the blocker.
 
-Critères de fin :
-- <critère vérifiable 1>
-- <critère vérifiable 2>
-- `./scripts/verify.sh` retourne `PASS`.
+Completion criteria:
+- <verifiable criterion 1>
+- <verifiable criterion 2>
+- `./scripts/verify.sh` returns `PASS`.
 ```
