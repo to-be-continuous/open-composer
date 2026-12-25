@@ -1,63 +1,91 @@
-{{define "content"}}
-<section class="card">
-  <h1>Unified Agent Composer</h1>
-  <p class="muted">Dispatch prompts to Antigravity, Mistral, or Pi through the Ergo actor tree and unified A2A protocol.</p>
-  {{if .ErrorMessage}}
-  <p class="alert err" role="alert">{{.ErrorMessage}}</p>
-  {{end}}
-  {{if .FlashMessage}}
-  <p class="alert ok" role="status">{{.FlashMessage}}</p>
-  {{end}}
+{{define "composer"}}
+<div class="composer-wrap">
   <form method="post" action="/compose">
-    <label>
-      Target agent SDK (via A2A)
-      <select name="agent" required>
-        {{range .Agents}}
-        <option value="{{.ID}}"{{if eq $.SelectedAgent (printf "%s" .ID)}} selected{{end}}>{{.Name}} ({{.SDK}} — {{.Mode}})</option>
-        {{end}}
-      </select>
-    </label>
-    <label>
-      Prompt
-      <textarea name="prompt" rows="4" maxlength="4096" required placeholder="Describe a task for Antigravity, Mistral, or Pi...">{{.PromptInput}}</textarea>
-    </label>
-    <button type="submit">Send via A2A</button>
+    <div class="composer-ctx mono">
+      <label aria-label="Target agent SDK">
+        <select class="inline-select" name="agent" required>
+          {{range .Agents}}
+          <option value="{{.ID}}"{{if eq $.SelectedAgent (printf "%s" .ID)}} selected{{end}}>{{.ID}} ({{.Mode}})</option>
+          {{end}}
+        </select>
+      </label>
+      <span>a2a/json-rpc</span>
+      <a href="/proxmox">proxmox-mcp: <span class="{{if eq .Proxmox.State "connected"}}ok{{else if eq .Proxmox.State "error"}}err{{else}}warn{{end}}">{{.Proxmox.State}}</span></a>
+    </div>
+    <div class="composer-box">
+      <textarea class="composer-input" name="prompt" rows="1" maxlength="4096" required placeholder="Message... Send a unified A2A prompt to Antigravity, Mistral, or Pi">{{.PromptInput}}</textarea>
+      <button class="btn-send" type="submit">&rarr; Send</button>
+    </div>
   </form>
-</section>
+  <div class="composer-meta mono">
+    <div class="meta-group">
+      <span>a2a://{{.SelectedAgent}}</span>
+      <span class="dim">antigravity &middot; mistral &middot; pi</span>
+    </div>
+    <div class="meta-group">
+      <span>0 B JS</span>
+      <span>&le; 48 KB</span>
+      <a href="/system">ergo: {{if .Healthy}}ok{{else}}down{{end}}</a>
+    </div>
+  </div>
+</div>
+{{end}}
 
-<section class="grid" aria-label="Registered agents">
-  {{range .Agents}}
-  <article class="card">
-    <h2>{{.Name}}</h2>
-    <p><span class="badge {{if eq .Mode "remote-a2a"}}ok{{else}}warn{{end}}">{{.Mode}}</span> <span class="mono">{{.SDK}}</span></p>
-    <p class="muted">{{.Description}}</p>
-    <p><a href="{{.CardPath}}">A2A AgentCard</a></p>
-  </article>
-  {{end}}
-</section>
-
-<section class="card">
-  <h2>Proxmox MCP Bridge</h2>
-  <p>
-    Status:
-    <span class="badge {{if eq .Proxmox.State "connected"}}ok{{else if eq .Proxmox.State "error"}}err{{else}}warn{{end}}">{{.Proxmox.State}}</span>
-    {{if .Proxmox.Endpoint}}<span class="mono">{{.Proxmox.Endpoint}}</span>{{else}}<span class="muted">External Proxmox MCP server not configured yet.</span>{{end}}
-  </p>
-  <p><a href="/proxmox">Open Proxmox MCP console &rarr;</a></p>
-</section>
-
-<section class="card">
-  <h2>Recent A2A Tasks</h2>
-  {{if .Tasks}}
-    {{range .Tasks}}
-    <details{{if eq .ID $.HighlightTask}} open{{end}}>
-      <summary><span class="mono">{{.ID}}</span> · {{.AgentID}} · <span class="badge {{if eq .State "completed"}}ok{{else if eq .State "failed"}}err{{else}}warn{{end}}">{{.State}}</span> — {{.PromptPreview}}</summary>
-      <p class="muted mono">{{.CreatedAt}} · mode={{.Mode}}{{if .RemoteTaskID}} · remote={{.RemoteTaskID}}{{end}}</p>
-      <pre class="mono">{{.ResponsePreview}}</pre>
-    </details>
-    {{end}}
-  {{else}}
-    <p class="muted">No tasks dispatched yet. Submit a prompt above or call <span class="mono">POST /a2a</span>.</p>
-  {{end}}
-</section>
+{{define "content"}}
+{{if .ShowHistory}}
+  <div class="stage-scroll">
+    <div class="container">
+      <div class="panel">
+        <h1>Full A2A Task History</h1>
+        <p class="muted">Recent prompts dispatched through the Ergo <span class="mono">agent_registry</span> and stored in <span class="mono">task_store</span>.</p>
+      </div>
+      {{if .ErrorMessage}}<div class="alert err" role="alert">{{.ErrorMessage}}</div>{{end}}
+      {{if .Tasks}}
+        {{range .Tasks}}
+        <article class="msg-agent">
+          <div class="msg-head mono">
+            <span><a class="accent" href="/?task={{.ID}}">{{.ID}}</a> &middot; {{.AgentID}} ({{.Mode}})</span>
+            <span>{{.State}} &middot; {{.CreatedAt}}</span>
+          </div>
+          <p>{{.PromptPreview}}</p>
+          <pre class="mono">{{.ResponsePreview}}</pre>
+        </article>
+        {{end}}
+      {{else}}
+        <div class="panel"><p class="muted">No tasks dispatched yet. Send a message below or call <span class="mono">POST /a2a</span>.</p></div>
+      {{end}}
+    </div>
+  </div>
+  <div class="composer-dock">{{template "composer" .}}</div>
+{{else if .ActiveTask}}
+  <div class="stage-scroll">
+    <div class="container turn">
+      {{if .ErrorMessage}}<div class="alert err" role="alert">{{.ErrorMessage}}</div>{{end}}
+      {{if .FlashMessage}}<div class="alert ok" role="status">{{.FlashMessage}}</div>{{end}}
+      <div class="msg-user">{{.ActiveTask.PromptPreview}}</div>
+      <article class="msg-agent">
+        <div class="msg-head mono">
+          <span>{{.ActiveTask.AgentID}} &middot; {{.ActiveTask.Mode}} &middot; {{.ActiveTask.ID}}{{if .ActiveTask.RemoteTaskID}} &middot; remote={{.ActiveTask.RemoteTaskID}}{{end}}</span>
+          <span class="{{if eq .ActiveTask.State "completed"}}ok{{else if eq .ActiveTask.State "failed"}}err{{else}}warn{{end}}">{{.ActiveTask.State}} &middot; {{.ActiveTask.CreatedAt}}</span>
+        </div>
+        <pre class="mono">{{.ActiveTask.ResponsePreview}}</pre>
+      </article>
+    </div>
+  </div>
+  <div class="composer-dock">{{template "composer" .}}</div>
+{{else}}
+  <div class="stage-center">
+    <section class="hero">
+      <div class="hero-head">
+        <div class="brand-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="18" cy="17" r="2.5"/><path d="M8.3 11l7.4-3M8.3 13l7.4 3"/></svg></div>
+        <div>
+          <h1 class="hero-title">Open Composer</h1>
+          <p class="hero-sub mono">ergo v3 &middot; <span class="accent">a2a v2</span> &middot; proxmox-mcp &middot; html+css only</p>
+        </div>
+      </div>
+      {{if .ErrorMessage}}<div class="alert err" role="alert">{{.ErrorMessage}}</div>{{end}}
+      {{template "composer" .}}
+    </section>
+  </div>
+{{end}}
 {{end}}

@@ -145,17 +145,20 @@ func TestPagesEnforce48KBBudgetAndZeroJS(t *testing.T) {
 		Transport: startMockProxmoxForUI(t),
 	})
 
-	// Stress task history with 20 maximum-length multi-byte UTF-8 prompts and responses.
+	// Stress task history with 20 maximum-length multi-byte UTF-8 prompts and responses across ages.
 	bigPrompt := strings.Repeat("é", 1800)
 	bigResp := strings.Repeat("à", 1800)
+	now := time.Now().UTC()
+	ages := []time.Duration{10 * time.Second, 5 * time.Minute, 3 * time.Hour, 48 * time.Hour}
 	for i := range 20 {
 		if _, err := rt.RecordTask(t.Context(), actor.TaskRecord{
-			ID:       fmt.Sprintf("stress-%02d", i),
-			AgentID:  agents.IDAntigravity,
-			Mode:     agents.ModeSkeleton,
-			Prompt:   bigPrompt,
-			Response: bigResp,
-			State:    "completed",
+			ID:        fmt.Sprintf("stress-%02d", i),
+			AgentID:   agents.IDAntigravity,
+			Mode:      agents.ModeSkeleton,
+			Prompt:    bigPrompt,
+			Response:  bigResp,
+			State:     "completed",
+			CreatedAt: now.Add(-ages[i%len(ages)]),
 		}); err != nil {
 			t.Fatalf("RecordTask %d: %v", i, err)
 		}
@@ -171,7 +174,7 @@ func TestPagesEnforce48KBBudgetAndZeroJS(t *testing.T) {
 		t.Fatalf("unexpected CSS response: status=%d len=%d", cssRes.statusCode, len(cssRes.body))
 	}
 
-	for _, path := range []string{"/", "/?task=stress-19", "/agents", "/proxmox"} {
+	for _, path := range []string{"/", "/?agent=mistral", "/?view=history", "/?task=stress-19", "/agents", "/system", "/proxmox"} {
 		req, reqErr := http.NewRequestWithContext(t.Context(), http.MethodGet, ts.URL+path, nil)
 		if reqErr != nil {
 			t.Fatalf("request %s: %v", path, reqErr)
@@ -181,6 +184,7 @@ func TestPagesEnforce48KBBudgetAndZeroJS(t *testing.T) {
 			t.Fatalf("GET %s status = %d, want 200", path, res.statusCode)
 		}
 		assertHTMLBudgetAndNoJS(t, res, cssRes.body)
+		t.Logf("GET %-18s HTML=%5d B + CSS=%5d B = %5d B / %d B", path, len(res.body), len(cssRes.body), len(res.body)+len(cssRes.body), webui.MaxPageBytes)
 	}
 }
 
@@ -332,7 +336,7 @@ func TestHandlerRuntimeStoppedAndOversizedBody(t *testing.T) {
 
 	// Once the Ergo runtime stops, all routes degrade gracefully with 500 instead of panicking.
 	rt.Stop()
-	for _, path := range []string{"/", "/agents", "/proxmox"} {
+	for _, path := range []string{"/", "/agents", "/system", "/proxmox"} {
 		req, reqErr := http.NewRequestWithContext(t.Context(), http.MethodGet, ts.URL+path, nil)
 		if reqErr != nil {
 			t.Fatalf("stopped GET %s: %v", path, reqErr)

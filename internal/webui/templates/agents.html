@@ -1,27 +1,24 @@
 {{define "content"}}
-<section class="card">
-  <h1>Unified A2A Agents</h1>
-  <p class="muted">Each SDK adapter exposes a standard A2A AgentCard and routes calls through the supervised Ergo <span class="mono">agent_registry</span> actor.</p>
-  <p>Unified gateway endpoint: <span class="mono">POST /a2a</span> · <a href="/.well-known/agent-card.json">/.well-known/agent-card.json</a></p>
-</section>
+<div class="stage-scroll">
+  <div class="container">
+    <section class="panel">
+      <h1>Unified A2A Agents</h1>
+      <p class="muted">Antigravity, Mistral, and Pi SDK adapters unified behind <span class="mono">POST /a2a</span> and supervised by the Ergo <span class="mono">agent_registry</span> actor.</p>
+      <p class="mono"><a class="accent" href="/.well-known/agent-card.json">GET /.well-known/agent-card.json</a></p>
+    </section>
 
-<section class="grid">
-  {{range .Agents}}
-  <article class="card">
-    <h2>{{.Name}}</h2>
-    <p><span class="badge {{if eq .Mode "remote-a2a"}}ok{{else}}warn{{end}}">{{.Mode}}</span></p>
-    <p class="muted">{{.Description}}</p>
-    <p class="mono">ID: {{.ID}}<br>SDK: {{.SDK}}</p>
-    {{if .Endpoint}}
-    <p class="mono">Remote A2A: {{.Endpoint}}</p>
-    {{else}}
-    <p class="muted">Running in local skeleton mode.</p>
-    {{end}}
-    {{if .Skills}}
-    <p class="muted">Skills: {{range $i, $s := .Skills}}{{if $i}}, {{end}}{{$s}}{{end}}</p>
-    {{end}}
-    <p><a href="{{.CardPath}}">Inspect AgentCard JSON &rarr;</a></p>
-  </article>
-  {{end}}
-</section>
+    <section class="grid">
+      {{range .Agents}}
+      <article class="panel">
+        <h2>{{.Name}}</h2>
+        <p class="mono"><span class="{{if eq .Mode "remote-a2a"}}ok{{else}}warn{{end}}">{{.Mode}}</span> &middot; {{.SDK}}</p>
+        <p class="muted">{{.Description}}</p>
+        {{if .Endpoint}}<p class="mono muted">{{.Endpoint}}</p>{{else}}<p class="dim">Local skeleton stub (set env URL to connect remote A2A).</p>{{end}}
+        {{if .Skills}}<p class="muted">Skills: {{range $i, $s := .Skills}}{{if $i}}, {{end}}{{$s}}{{end}}</p>{{end}}
+        <p class="mono"><a class="accent" href="{{.CardPath}}">AgentCard JSON &rarr;</a> &middot; <a href="/?agent={{.ID}}">Open chat</a></p>
+      </article>
+      {{end}}
+    </section>
+  </div>
+</div>
 {{end}}

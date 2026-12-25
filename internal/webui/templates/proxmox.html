@@ -1,52 +1,51 @@
 {{define "content"}}
-<section class="card">
-  <h1>External Proxmox MCP Bridge</h1>
-  <p class="muted">Supervised by the Ergo <span class="mono">proxmox_mcp</span> actor using the official Go MCP SDK (Streamable HTTP transport).</p>
-  <p>
-    Status:
-    <span class="badge {{if eq .Proxmox.State "connected"}}ok{{else if eq .Proxmox.State "error"}}err{{else}}warn{{end}}">{{.Proxmox.State}}</span>
-    {{if .Proxmox.Endpoint}}<span class="mono">{{.Proxmox.Endpoint}}</span>{{end}}
-  </p>
-  {{if .Proxmox.LastError}}
-  <p class="alert err" role="alert">{{.Proxmox.LastError}}</p>
-  {{end}}
-  {{if .ErrorMessage}}
-  <p class="alert err" role="alert">{{.ErrorMessage}}</p>
-  {{end}}
-  {{if .ToolOutput}}
-  <div class="alert ok" role="status">
-    <strong>Tool result ({{.CalledTool}})</strong>
-    <pre class="mono">{{.ToolOutput}}</pre>
+<div class="stage-scroll">
+  <div class="container">
+    <section class="panel">
+      <h1>External Proxmox MCP Tools</h1>
+      <p class="muted">Client bridge supervised by the Ergo <span class="mono">proxmox_mcp</span> actor over MCP Streamable HTTP transport.</p>
+      <p class="mono">
+        State: <span class="{{if eq .Proxmox.State "connected"}}ok{{else if eq .Proxmox.State "error"}}err{{else}}warn{{end}}">{{.Proxmox.State}}</span>
+        {{if .Proxmox.Endpoint}}&middot; {{.Proxmox.Endpoint}}{{end}}
+      </p>
+      {{if .Proxmox.LastError}}<div class="alert err" role="alert">{{.Proxmox.LastError}}</div>{{end}}
+      {{if .ErrorMessage}}<div class="alert err" role="alert">{{.ErrorMessage}}</div>{{end}}
+      {{if .ToolOutput}}
+      <div class="alert ok" role="status">
+        <strong>Tool result ({{.CalledTool}})</strong>
+        <pre class="mono">{{.ToolOutput}}</pre>
+      </div>
+      {{end}}
+    </section>
+
+    <section class="panel">
+      <h2>Discovered Proxmox MCP Tools ({{len .Proxmox.Tools}})</h2>
+      {{if .Proxmox.Tools}}
+        {{range .Proxmox.Tools}}
+        <details class="sb-group" open>
+          <summary><span class="sb-group-title mono">{{.Name}}</span></summary>
+          <p class="sb-empty">{{.Description}}</p>
+        </details>
+        {{end}}
+      {{else}}
+        <p class="muted">No tools discovered yet. Set <span class="mono">OPEN_COMPOSER_PROXMOX_MCP_URL</span> to connect your separate Proxmox MCP server.</p>
+      {{end}}
+    </section>
+
+    <section class="panel">
+      <h2>Invoke MCP Tool</h2>
+      <form method="post" action="/proxmox/call">
+        <label class="field">
+          Tool name
+          <input class="mono" type="text" name="tool" value="{{.CalledTool}}" required placeholder="proxmox_list_nodes">
+        </label>
+        <label class="field">
+          JSON arguments object (optional)
+          <textarea class="mono" name="args_json" rows="3" placeholder="{}">{{.ArgsInput}}</textarea>
+        </label>
+        <button class="btn-send" type="submit">&rarr; Run tool</button>
+      </form>
+    </section>
   </div>
-  {{end}}
-</section>
-
-<section class="card">
-  <h2>Available MCP Tools</h2>
-  {{if .Proxmox.Tools}}
-    {{range .Proxmox.Tools}}
-    <details>
-      <summary class="mono">{{.Name}}</summary>
-      <p class="muted">{{.Description}}</p>
-    </details>
-    {{end}}
-  {{else}}
-    <p class="muted">No tools discovered yet. Set <span class="mono">OPEN_COMPOSER_PROXMOX_MCP_URL</span> to connect your external Proxmox MCP server.</p>
-  {{end}}
-</section>
-
-<section class="card">
-  <h2>Invoke Proxmox MCP Tool</h2>
-  <form method="post" action="/proxmox/call">
-    <label>
-      Tool name
-      <input type="text" name="tool" value="{{.CalledTool}}" required placeholder="proxmox_list_nodes">
-    </label>
-    <label>
-      JSON arguments object (optional)
-      <textarea name="args_json" rows="3" placeholder="{}">{{.ArgsInput}}</textarea>
-    </label>
-    <button type="submit">Call MCP Tool</button>
-  </form>
-</section>
+</div>
 {{end}}

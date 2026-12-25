@@ -1,4 +1,4 @@
-// Package webui serves the HTML+CSS-only web interface within a strict 48 KB page budget.
+// Package webui serves the Pi-Web-inspired HTML+CSS-only web interface within a strict 48 KB page budget.
 package webui
 
 import (
@@ -24,6 +24,7 @@ const (
 
 	maxFormBodyBytes    = 16 * 1024
 	maxHomeTasks        = 12
+	maxSidebarPerAgent  = 5
 	maxPromptPreview    = 160
 	maxResponsePreview  = 400
 	maxToolOutputRender = 4096
@@ -44,6 +45,7 @@ type Handler struct {
 	appCSS      []byte
 	homeTmpl    *template.Template
 	agentsTmpl  *template.Template
+	systemTmpl  *template.Template
 	proxmoxTmpl *template.Template
 }
 
@@ -54,15 +56,35 @@ type taskView struct {
 	State           string
 	RemoteTaskID    string
 	CreatedAt       string
+	Age             string
 	PromptPreview   string
 	ResponsePreview string
+}
+
+type agentTaskGroup struct {
+	Agent      agents.Info
+	Tasks      []taskView
+	ExtraCount int
+}
+
+type actorView struct {
+	Name        string
+	Role        string
+	Description string
 }
 
 type pageData struct {
 	Title         string
 	ActiveNav     string
+	Healthy       bool
+	CSSBytes      int
+	TotalTasks    int
 	Agents        []agents.Info
+	Groups        []agentTaskGroup
+	Actors        []actorView
 	Tasks         []taskView
+	ActiveTask    *taskView
+	ShowHistory   bool
 	Proxmox       proxmoxmcp.Status
 	SelectedAgent string
 	PromptInput   string
@@ -89,6 +111,10 @@ func New(runtime *actor.Runtime) (*Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	systemTmpl, err := parsePage("templates/system.html")
+	if err != nil {
+		return nil, err
+	}
 	proxmoxTmpl, err := parsePage("templates/proxmox.html")
 	if err != nil {
 		return nil, err
@@ -99,6 +125,7 @@ func New(runtime *actor.Runtime) (*Handler, error) {
 		appCSS:      cssBytes,
 		homeTmpl:    homeTmpl,
 		agentsTmpl:  agentsTmpl,
+		systemTmpl:  systemTmpl,
 		proxmoxTmpl: proxmoxTmpl,
 	}, nil
 }
@@ -109,6 +136,7 @@ func (h *Handler) Mount(mux *http.ServeMux) {
 	uiMux.HandleFunc("GET /{$}", h.handleHome)
 	uiMux.HandleFunc("POST /compose", h.handleCompose)
 	uiMux.HandleFunc("GET /agents", h.handleAgents)
+	uiMux.HandleFunc("GET /system", h.handleSystem)
 	uiMux.HandleFunc("GET /proxmox", h.handleProxmox)
 	uiMux.HandleFunc("POST /proxmox/call", h.handleProxmoxCall)
 	uiMux.HandleFunc("GET /assets/app.css", h.handleCSS)
@@ -136,16 +164,33 @@ func (h *Handler) handleCSS(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
-	data, err := h.loadHomeData(r)
+	data, err := h.loadShellData(r, "Composer", "home")
 	if err != nil {
 		http.Error(w, "failed to load dashboard", http.StatusInternalServerError)
+		return
+	}
+
+	if rawAgent := strings.TrimSpace(r.URL.Query().Get("agent")); rawAgent != "" {
+		if parsed, parseErr := agents.ParseID(rawAgent); parseErr == nil {
+			data.SelectedAgent = string(parsed)
+		}
+	}
+
+	if r.URL.Query().Get("view") == "history" {
+		data.Title = "History"
+		data.ActiveNav = "history"
+		data.ShowHistory = true
+		h.writePage(w, http.StatusOK, h.homeTmpl, data)
 		return
 	}
 
 	highlight := strings.TrimSpace(r.URL.Query().Get("task"))
 	if highlight != "" {
 		if rec, found, getErr := h.runtime.GetTask(r.Context(), highlight); getErr == nil && found {
+			view := toTaskView(rec, time.Now().UTC())
+			data.ActiveTask = &view
 			data.HighlightTask = rec.ID
+			data.SelectedAgent = string(rec.AgentID)
 			data.FlashMessage = "Task dispatched through Ergo and unified A2A: " + rec.ID
 		}
 	}
@@ -202,31 +247,30 @@ func (h *Handler) handleCompose(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleAgents(w http.ResponseWriter, r *http.Request) {
-	agentInfos, err := h.runtime.ListAgents(r.Context())
+	data, err := h.loadShellData(r, "Agents", "agents")
 	if err != nil {
 		http.Error(w, "failed to load agents", http.StatusInternalServerError)
 		return
 	}
+	h.writePage(w, http.StatusOK, h.agentsTmpl, data)
+}
 
-	h.writePage(w, http.StatusOK, h.agentsTmpl, pageData{
-		Title:     "Agents A2A",
-		ActiveNav: "agents",
-		Agents:    agentInfos,
-	})
+func (h *Handler) handleSystem(w http.ResponseWriter, r *http.Request) {
+	data, err := h.loadShellData(r, "System", "system")
+	if err != nil {
+		http.Error(w, "failed to load system status", http.StatusInternalServerError)
+		return
+	}
+	h.writePage(w, http.StatusOK, h.systemTmpl, data)
 }
 
 func (h *Handler) handleProxmox(w http.ResponseWriter, r *http.Request) {
-	status, err := h.runtime.ProxmoxStatus(r.Context())
+	data, err := h.loadShellData(r, "Tools", "proxmox")
 	if err != nil {
 		http.Error(w, "failed to query proxmox bridge", http.StatusInternalServerError)
 		return
 	}
-
-	h.writePage(w, http.StatusOK, h.proxmoxTmpl, pageData{
-		Title:     "Proxmox MCP",
-		ActiveNav: "proxmox",
-		Proxmox:   status,
-	})
+	h.writePage(w, http.StatusOK, h.proxmoxTmpl, data)
 }
 
 func (h *Handler) handleProxmoxCall(w http.ResponseWriter, r *http.Request) {
@@ -258,24 +302,20 @@ func (h *Handler) handleProxmoxCall(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) renderProxmoxState(w http.ResponseWriter, r *http.Request, statusCode int, toolName, argsRaw, output, errMsg string) {
-	status, err := h.runtime.ProxmoxStatus(r.Context())
+	data, err := h.loadShellData(r, "Tools", "proxmox")
 	if err != nil {
 		http.Error(w, "failed to query proxmox bridge", http.StatusInternalServerError)
 		return
 	}
 
-	h.writePage(w, statusCode, h.proxmoxTmpl, pageData{
-		Title:        "Proxmox MCP",
-		ActiveNav:    "proxmox",
-		Proxmox:      status,
-		CalledTool:   toolName,
-		ArgsInput:    argsRaw,
-		ToolOutput:   output,
-		ErrorMessage: errMsg,
-	})
+	data.CalledTool = toolName
+	data.ArgsInput = argsRaw
+	data.ToolOutput = output
+	data.ErrorMessage = errMsg
+	h.writePage(w, statusCode, h.proxmoxTmpl, data)
 }
 
-func (h *Handler) loadHomeData(r *http.Request) (pageData, error) {
+func (h *Handler) loadShellData(r *http.Request, title, activeNav string) (pageData, error) {
 	agentInfos, err := h.runtime.ListAgents(r.Context())
 	if err != nil {
 		return pageData{}, fmt.Errorf("list agents: %w", err)
@@ -289,24 +329,21 @@ func (h *Handler) loadHomeData(r *http.Request) (pageData, error) {
 		return pageData{}, fmt.Errorf("proxmox status: %w", err)
 	}
 
+	now := time.Now().UTC()
 	views := make([]taskView, 0, len(tasks))
 	for _, rec := range tasks {
-		views = append(views, taskView{
-			ID:              rec.ID,
-			AgentID:         rec.AgentID,
-			Mode:            rec.Mode,
-			State:           rec.State,
-			RemoteTaskID:    rec.RemoteTaskID,
-			CreatedAt:       rec.CreatedAt.UTC().Format(time.RFC3339),
-			PromptPreview:   truncateUTF8(rec.Prompt, maxPromptPreview),
-			ResponsePreview: truncateUTF8(rec.Response, maxResponsePreview),
-		})
+		views = append(views, toTaskView(rec, now))
 	}
 
 	return pageData{
-		Title:         "Composer",
-		ActiveNav:     "home",
+		Title:         title,
+		ActiveNav:     activeNav,
+		Healthy:       h.runtime.Healthy(),
+		CSSBytes:      len(h.appCSS),
+		TotalTasks:    len(views),
 		Agents:        agentInfos,
+		Groups:        groupTasksByAgent(agentInfos, views),
+		Actors:        supervisedActors(),
 		Tasks:         views,
 		Proxmox:       proxmoxStatus,
 		SelectedAgent: string(agents.IDAntigravity),
@@ -314,7 +351,7 @@ func (h *Handler) loadHomeData(r *http.Request) (pageData, error) {
 }
 
 func (h *Handler) renderHomeError(w http.ResponseWriter, r *http.Request, statusCode int, selectedAgent, promptInput, errMsg string) {
-	data, err := h.loadHomeData(r)
+	data, err := h.loadShellData(r, "Composer", "home")
 	if err != nil {
 		http.Error(w, "failed to load dashboard", http.StatusInternalServerError)
 		return
@@ -354,6 +391,81 @@ func (h *Handler) renderWithinBudget(tmpl *template.Template, data pageData) ([]
 		return nil, fmt.Errorf("%w (%d > %d)", ErrPageBudgetExceeded, totalBytes, MaxPageBytes)
 	}
 	return buf.Bytes(), nil
+}
+
+func toTaskView(rec actor.TaskRecord, now time.Time) taskView {
+	return taskView{
+		ID:              rec.ID,
+		AgentID:         rec.AgentID,
+		Mode:            rec.Mode,
+		State:           rec.State,
+		RemoteTaskID:    rec.RemoteTaskID,
+		CreatedAt:       rec.CreatedAt.UTC().Format(time.RFC3339),
+		Age:             formatShortAge(now.Sub(rec.CreatedAt)),
+		PromptPreview:   truncateUTF8(rec.Prompt, maxPromptPreview),
+		ResponsePreview: truncateUTF8(rec.Response, maxResponsePreview),
+	}
+}
+
+func groupTasksByAgent(agentInfos []agents.Info, views []taskView) []agentTaskGroup {
+	byAgent := make(map[agents.ID][]taskView, len(agentInfos))
+	for _, view := range views {
+		byAgent[view.AgentID] = append(byAgent[view.AgentID], view)
+	}
+
+	groups := make([]agentTaskGroup, 0, len(agentInfos))
+	for _, info := range agentInfos {
+		list := byAgent[info.ID]
+		extra := 0
+		if len(list) > maxSidebarPerAgent {
+			extra = len(list) - maxSidebarPerAgent
+			list = list[:maxSidebarPerAgent]
+		}
+		groups = append(groups, agentTaskGroup{
+			Agent:      info,
+			Tasks:      list,
+			ExtraCount: extra,
+		})
+	}
+	return groups
+}
+
+func supervisedActors() []actorView {
+	return []actorView{
+		{
+			Name:        string(actor.SupervisorName),
+			Role:        "act.Supervisor (OneForOne)",
+			Description: "Root OTP supervisor restarting transient worker actors on failure.",
+		},
+		{
+			Name:        string(actor.AgentRegistryName),
+			Role:        "act.Actor",
+			Description: "Routes unified A2A requests across Antigravity, Mistral, and Pi SDKs.",
+		},
+		{
+			Name:        string(actor.TaskStoreName),
+			Role:        "act.Actor",
+			Description: "Owns bounded task history in actor state with zero lock contention.",
+		},
+		{
+			Name:        string(actor.ProxmoxMCPName),
+			Role:        "act.Actor",
+			Description: "Maintains the Streamable HTTP MCP client session to external Proxmox MCP.",
+		},
+	}
+}
+
+func formatShortAge(d time.Duration) string {
+	switch {
+	case d < time.Minute:
+		return "now"
+	case d < time.Hour:
+		return fmt.Sprintf("%dm", int(d.Minutes()))
+	case d < 24*time.Hour:
+		return fmt.Sprintf("%dh", int(d.Hours()))
+	default:
+		return fmt.Sprintf("%dd", int(d.Hours()/24))
+	}
 }
 
 func parseToolArgs(raw string) (map[string]any, error) {
