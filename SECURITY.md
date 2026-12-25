@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Only the latest commit on the `main` branch of `open-composer` receives security updates.
+Security updates apply only to the latest commit on the `main` branch of `open-composer`, on a best-effort basis.
 
 ## Reporting a Vulnerability
 
@@ -17,4 +17,4 @@ Include:
 - Steps to reproduce or a minimal proof of concept.
 - Potential impact and any suggested mitigation.
 
-We acknowledge reports within 72 hours and publish fixes as soon as verification completes.
+Maintainers review reports on a best-effort basis with no guaranteed response time, fix timeline, or liability. This project is available "as is" under its license, with no warranty.
