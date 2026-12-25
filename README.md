@@ -1,34 +1,44 @@
 # open-composer
 
-Strict Go CLI project
+Unified A2A web orchestrator for multiple coding agent SDKs (**Antigravity**, **Mistral**, **Pi**) built on Go, the **Ergo** actor framework, the official **A2A** Go SDK, and an **MCP** client bridge to an external Proxmox MCP server.
 
-- Module: `github.com/to-be-continuous/open-composer`
-- Project type: `cli`
-- Minimum statement coverage: `85%`
+## Architecture
 
-## Quickstart (Nix + Go)
+- **Frontend (`internal/webui`)**: server-rendered **HTML + CSS only** (0 bytes of JavaScript, enforced by strict `Content-Security-Policy` and automated tests) with a hard **48 KB max page budget** (combined HTML + CSS).
+- **Actor runtime (`internal/actor`)**: Ergo Framework (`ergo.services/ergo`) OTP supervision tree (`OneForOne`, `Transient` restart) managing three supervised actors:
+  - `agent_registry`: owns the **Antigravity**, **Mistral**, and **Pi** SDK adapters and routes unified A2A invocations.
+  - `task_store`: actor-confined bounded task history (zero mutexes).
+  - `proxmox_mcp`: supervises the MCP client session to the external Proxmox MCP server.
+- **Unified A2A Gateway (`internal/a2agw`)**: built on `github.com/a2aproject/a2a-go/v2`:
+  - `GET /.well-known/agent-card.json` — unified Open-Composer `AgentCard`.
+  - `GET /agents/{id}/.well-known/agent-card.json` — per-agent `AgentCard` (`antigravity`, `mistral`, `pi`).
+  - `POST /a2a` — standard A2A JSON-RPC 2.0 endpoint.
+- **External Proxmox MCP Bridge (`internal/proxmoxmcp`)**: built on `github.com/modelcontextprotocol/go-sdk/mcp` using Streamable HTTP transport to connect to your separate Proxmox MCP server repository.
+
+## Running Locally
 
 ```bash
-git init && git add .
-nix flake update && git add flake.lock
-nix flake check
-nix develop --command ./scripts/verify-golang.sh --all
+nix develop --command go run ./cmd/open-composer \
+  -addr 127.0.0.1:8080 \
+  -base-url http://127.0.0.1:8080
 ```
+
+### Configuration (Environment Variables / Flags)
+
+| Env var | Flag | Default | Purpose |
+|---|---|---|---|
+| `OPEN_COMPOSER_ADDR` | `-addr` | `127.0.0.1:8080` | HTTP listen address |
+| `OPEN_COMPOSER_BASE_URL` | `-base-url` | `http://127.0.0.1:8080` | Public base URL for A2A AgentCards |
+| `OPEN_COMPOSER_NODE_NAME` | `-node-name` | `open-composer@localhost` | Ergo actor node name |
+| `OPEN_COMPOSER_PROXMOX_MCP_URL` | `-proxmox-mcp-url` | *(empty)* | External Proxmox MCP Streamable HTTP endpoint |
+| `OPEN_COMPOSER_ANTIGRAVITY_A2A_URL` | `-antigravity-a2a-url` | *(empty)* | Remote Antigravity A2A JSON-RPC endpoint |
+| `OPEN_COMPOSER_MISTRAL_A2A_URL` | `-mistral-a2a-url` | *(empty)* | Remote Mistral A2A JSON-RPC endpoint |
+| `OPEN_COMPOSER_PI_A2A_URL` | `-pi-a2a-url` | *(empty)* | Remote Pi A2A JSON-RPC endpoint |
 
 ## Quality Gates
 
-- `./scripts/verify-golang.sh --lint` — Nix (`treefmt`, `statix`, `deadnix`, `nixf-tidy`, `flake-checker`), Shell, YAML, secrets, CI schemas & `zizmor`, `go vet`, `golangci-lint` v2 (`gofumpt` + `gci` + strict linters), `nilaway`, and `deadcode`.
-- `./scripts/verify-golang.sh --unit` — `CGO_ENABLED=1 go test -mod=readonly -race -shuffle=on -count=1 -covermode=atomic`, coverage threshold check (`>= 85%`), and hardened static build verification.
-- `./scripts/verify-golang.sh --security` — `gosec` (SARIF), `govulncheck`, `osv-scanner` (SARIF), `semgrep` (`policy/semgrep-*.yml`), `conftest` (`policy/*.rego`), and `trivy fs` (CycloneDX SBOM + CVE/secret/misconfig scan).
-- `./scripts/verify-golang.sh --deep` (alias `--fuzz`) — Bounded native fuzzing across all `Fuzz*` targets and `staticcheck -checks=all ./...`.
-- `./scripts/verify-golang.sh --all` — Run every gate in order.
-
-## Extension Points
-
-Child templates extend this repository without editing base files:
-
-- `nix/parts/20-<techno>.nix` — Extra Nix packages, environment variables, checks, or shell hooks.
-- `scripts/verify.d/{lint,unit,security,deep}/*.sh` — Executable verification hooks.
-- `policy/<techno>.rego` and `policy/semgrep-<techno>.yml` — Additional OPA and Semgrep policies.
-- `.agents/stack-<techno>.md` — Stack-specific AI agent instructions.
-- `.gitignore.d/20-<techno>.ignore` — Ignore rules synced into `.git/info/exclude`.
+```bash
+nix flake check
+nix develop --command ./scripts/verify-golang.sh --all
+nix build
+```

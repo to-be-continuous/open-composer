@@ -1,0 +1,29 @@
+{{define "content"}}
+<div class="stage-scroll">
+  <div class="container">
+    <section class="panel">
+      <h1>Ergo Supervision Tree &amp; System Status</h1>
+      <p class="muted">OTP supervision tree managed by <span class="mono">ergo.services/ergo</span> with <span class="mono">OneForOne</span> / <span class="mono">Transient</span> restart policy.</p>
+      <p class="mono">Runtime state: <span class="{{if .Healthy}}ok{{else}}err{{end}}">{{if .Healthy}}running{{else}}stopped{{end}}</span> &middot; Tasks stored: {{.TotalTasks}} &middot; CSS: {{.CSSBytes}} B &middot; Budget: &le; 48 000 B</p>
+    </section>
+
+    <section class="grid">
+      {{range .Actors}}
+      <article class="panel">
+        <h2 class="mono">{{.Name}}</h2>
+        <p class="mono {{if $.Healthy}}ok{{else}}err{{end}}">{{.Role}}</p>
+        <p class="muted">{{.Description}}</p>
+      </article>
+      {{end}}
+    </section>
+
+    <section class="panel">
+      <h2>Unified Protocol Endpoints</h2>
+      <p class="mono">GET <a class="accent" href="/.well-known/agent-card.json">/.well-known/agent-card.json</a> &mdash; Unified A2A AgentCard</p>
+      <p class="mono">POST /a2a &mdash; A2A JSON-RPC 2.0 gateway</p>
+      <p class="mono">GET <a class="accent" href="/healthz">/healthz</a> &mdash; Ergo runtime liveness check</p>
+      <p class="mono">CSP &mdash; HTML + CSS only (0 B JavaScript)</p>
+    </section>
+  </div>
+</div>
+{{end}}

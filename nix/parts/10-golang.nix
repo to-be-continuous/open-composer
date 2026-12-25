@@ -63,7 +63,7 @@
         pname = "open-composer";
         version = "0.1.0";
         src = lib.cleanSource ../..;
-        vendorHash = null;
+        vendorHash = "sha256-4iSQiq5eoDQYJlgwdKoiB/9EFsrgD+LPplql4f3hWfk=";
         subPackages = [ "cmd/open-composer" ];
 
         env = {
