@@ -1,0 +1,26 @@
+# Managed Go ignore rules synced into .git/info/exclude by nix/parts/00-harness.nix
+# Binaries, coverage, and security reports
+/bin/
+/dist/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.out
+coverage.html
+*.sarif
+*.cdx.json
+
+# Local Go workspaces and caches
+go.work
+go.work.sum
+.gocache/
+.golangci-cache/
+
+# Direnv and Nix build results
+.direnv/
+result
+result-*

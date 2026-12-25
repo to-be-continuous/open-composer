@@ -1,0 +1,17 @@
+security:golang-sast-sca-opa-sbom:
+  extends: .golang-nix-base
+  stage: security
+  needs:
+    - lint:golang-static-and-policy
+  script:
+    - nix develop --command ./scripts/verify-golang.sh --security
+  artifacts:
+    when: always
+    expire_in: 30 days
+    paths:
+      - gosec.sarif
+      - osv.sarif
+      - trivy-golang.sarif
+      - sbom-golang.cdx.json
+    reports:
+      cyclonedx: sbom-golang.cdx.json

@@ -1,0 +1,5 @@
+.env
+.env.local
+failures.jsonl
+lefthook-local.yml
+.tavily/

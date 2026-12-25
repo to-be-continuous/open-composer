@@ -1,0 +1,26 @@
+name: Go Deep Fuzz and Staticcheck
+
+on:
+  workflow_call: {}
+
+permissions: {}
+
+jobs:
+  deep:
+    name: Bounded Native Fuzzing and Staticcheck All
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Nix and Go toolchain
+        uses: ./.github/actions/setup-nix-golang
+
+      - name: Run strict Go deep gate
+        env:
+          GO_FUZZ_TIME: 15s
+        run: nix develop --command ./scripts/verify-golang.sh --deep

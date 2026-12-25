@@ -1,0 +1,47 @@
+name: Go CI
+
+on:
+  pull_request: {}
+  push:
+    branches:
+      - "main"
+  schedule:
+    - cron: "0 4 * * 1"
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Static Analysis, Format, and Policy
+    permissions:
+      contents: read
+    uses: ./.github/workflows/lint-golang.yml
+
+  unit:
+    name: Race Tests, Coverage, and Static Build
+    needs:
+      - lint
+    permissions:
+      contents: read
+    uses: ./.github/workflows/unit-golang.yml
+
+  security:
+    name: SAST, SCA, OPA Policy, and CycloneDX SBOM
+    needs:
+      - lint
+    permissions:
+      contents: read
+      security-events: write  # Upload gosec, osv-scanner, and Trivy SARIF reports
+    uses: ./.github/workflows/security-golang.yml
+
+  deep:
+    name: Bounded Fuzzing and Strict Staticcheck
+    needs:
+      - unit
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deep-golang.yml

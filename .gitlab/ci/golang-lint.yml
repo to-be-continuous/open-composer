@@ -1,0 +1,7 @@
+lint:golang-static-and-policy:
+  extends: .golang-nix-base
+  stage: lint
+  script:
+    - nix flake check
+    - nix develop --command ./scripts/verify-golang.sh --lint
+    - nix develop --command betterleaks git .

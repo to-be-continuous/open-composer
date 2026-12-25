@@ -1,0 +1,7 @@
+unit:golang-race-and-build:
+  extends: .golang-nix-base
+  stage: unit
+  needs:
+    - lint:golang-static-and-policy
+  script:
+    - nix develop --command ./scripts/verify-golang.sh --unit

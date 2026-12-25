@@ -1,0 +1,9 @@
+deep:golang-fuzz-and-staticcheck:
+  extends: .golang-nix-base
+  stage: deep
+  needs:
+    - unit:golang-race-and-build
+  variables:
+    GO_FUZZ_TIME: "15s"
+  script:
+    - nix develop --command ./scripts/verify-golang.sh --deep

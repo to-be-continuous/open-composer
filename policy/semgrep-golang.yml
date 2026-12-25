@@ -1,0 +1,60 @@
+rules:
+  - id: golang-no-http-default-client
+    languages: [go]
+    severity: ERROR
+    message: Do not use http.DefaultClient or package-level http helpers without explicit timeouts.
+    pattern-either:
+      - pattern: http.DefaultClient
+      - pattern: http.Get(...)
+      - pattern: http.Post(...)
+      - pattern: http.PostForm(...)
+      - pattern: http.Head(...)
+    paths:
+      include:
+        - "*.go"
+      exclude:
+        - "policy/"
+
+  - id: golang-no-insecure-skip-verify
+    languages: [go]
+    severity: ERROR
+    message: TLS certificate verification must stay enabled (remove InsecureSkipVerify true).
+    pattern: |
+      tls.Config{..., InsecureSkipVerify: true, ...}
+    paths:
+      include:
+        - "*.go"
+      exclude:
+        - "policy/"
+
+  - id: golang-no-exec-shell-injection
+    languages: [go]
+    severity: ERROR
+    message: Do not invoke shell interpreters via exec.Command; pass binaries and arguments directly.
+    pattern-either:
+      - pattern: exec.Command("sh", "-c", ...)
+      - pattern: exec.Command("bash", "-c", ...)
+      - pattern: exec.Command("/bin/sh", "-c", ...)
+      - pattern: exec.Command("/bin/bash", "-c", ...)
+      - pattern: exec.CommandContext($CTX, "sh", "-c", ...)
+      - pattern: exec.CommandContext($CTX, "bash", "-c", ...)
+      - pattern: exec.CommandContext($CTX, "/bin/sh", "-c", ...)
+      - pattern: exec.CommandContext($CTX, "/bin/bash", "-c", ...)
+    paths:
+      include:
+        - "*.go"
+      exclude:
+        - "policy/"
+
+  - id: golang-no-http-listen-and-serve
+    languages: [go]
+    severity: ERROR
+    message: Do not use http.ListenAndServe; configure an explicit http.Server with timeouts.
+    pattern-either:
+      - pattern: http.ListenAndServe(...)
+      - pattern: http.ListenAndServeTLS(...)
+    paths:
+      include:
+        - "*.go"
+      exclude:
+        - "policy/"

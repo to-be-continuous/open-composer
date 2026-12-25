@@ -1,0 +1,25 @@
+# Git hooks managed by Lefthook (https://github.com/evilmartians/lefthook)
+# Install once per clone: lefthook install
+# Silent on success: print only failed jobs and their error output.
+output:
+  - failure
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: pre-commit-guard
+      run: ./.githooks/pre-commit
+      fail_text: "Pre-commit guard failed (secrets, env files, or conflict markers)."
+    - name: lint
+      run: ./scripts/verify-golang.sh --lint
+      fail_text: "Lint failed. Fix issues before committing."
+
+pre-push:
+  parallel: false
+  jobs:
+    - name: protect-default-branch
+      run: ./.githooks/pre-push
+      fail_text: "Direct push to 'main' is forbidden."
+    - name: verify
+      run: ./scripts/verify.sh
+      fail_text: "Verification failed. Fix errors before pushing."

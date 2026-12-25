@@ -1,0 +1,31 @@
+name: Go Lint and Secrets
+
+on:
+  workflow_call: {}
+
+permissions: {}
+
+jobs:
+  lint:
+    name: Static Analysis, Format, and Full Git Secret Scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Nix and Go toolchain
+        uses: ./.github/actions/setup-nix-golang
+
+      - name: Run Nix flake checks
+        run: nix flake check
+
+      - name: Run strict Go lint gate
+        run: nix develop --command ./scripts/verify-golang.sh --lint
+
+      - name: Scan full git history for secrets
+        run: nix develop --command betterleaks git .

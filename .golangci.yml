@@ -1,0 +1,153 @@
+# Strict golangci-lint v2 configuration for open-composer (cli).
+# Schema version "2" only; do not introduce deprecated v1 keys.
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+  relative-path-mode: gomod
+
+output:
+  formats:
+    text:
+      path: stdout
+      print-linter-name: true
+      print-issued-lines: true
+      colors: false
+  sort-order:
+    - linter
+    - file
+
+formatters:
+  enable:
+    - gofumpt
+    - gci
+  exclusions:
+    generated: lax
+    paths:
+      - "^vendor/"
+      - ".*\\.pb\\.go$"
+  settings:
+    gofumpt:
+      extra:
+        group-params: true
+        clothe-returns: true
+    gci:
+      custom-order: true
+      sections:
+        - standard
+        - default
+        - localmodule
+
+linters:
+  default: none
+  enable:
+    # Correctness and error handling.
+    - errcheck
+    - errorlint
+    - govet
+    - nilerr
+    - nilnil
+    - wrapcheck
+    # Resource safety and context propagation.
+    - bodyclose
+    - contextcheck
+    - noctx
+    - rowserrcheck
+    - sqlclosecheck
+    # Semantic analysis and modernization.
+    - exhaustive
+    - gocritic
+    - modernize
+    - prealloc
+    - revive
+    - staticcheck
+    - unconvert
+    - unparam
+    # Security SAST.
+    - gosec
+    # Architecture, complexity, and AI harness hygiene.
+    - cyclop
+    - depguard
+    - forbidigo
+    - gocognit
+    - nolintlint
+    # Logging and tests.
+    - sloglint
+    - testifylint
+    - thelper
+    - tparallel
+    - usetesting
+
+  exclusions:
+    generated: lax
+    warn-unused: false
+    presets:
+      - common-false-positives
+      - std-error-handling
+    paths:
+      - "^vendor/"
+      - ".*\\.pb\\.go$"
+    rules:
+      - path: "_test\\.go$"
+        linters:
+          - cyclop
+          - gocognit
+          - gosec
+          - wrapcheck
+
+  settings:
+    cyclop:
+      max-complexity: 15
+    gocognit:
+      min-complexity: 20
+    errcheck:
+      check-type-assertions: true
+      check-blank: true
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment
+    exhaustive:
+      check:
+        - switch
+        - mapliteral
+      default-signifies-exhaustive: false
+    nolintlint:
+      require-specific: true
+      require-explanation: true
+      allow-unused: false
+    sloglint:
+      no-mixed-args: true
+      kv-only: false
+      context: scope
+      static-msg: true
+    depguard:
+      rules:
+        main:
+          list-mode: lax
+          files:
+            - "$all"
+          deny:
+            - pkg: "io/ioutil"
+              desc: "Use io and os packages instead of deprecated io/ioutil."
+            - pkg: "github.com/pkg/errors"
+              desc: "Use standard library errors and fmt.Errorf with %w."
+            - pkg: "math/rand$"
+              desc: "Use math/rand/v2 for non-crypto randomness or crypto/rand for security."
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: "^fmt\\.Print.*$"
+          msg: "Do not call fmt.Print functions in production code. Use log/slog or an injected io.Writer."
+        - pattern: "^http\\.DefaultClient$"
+          msg: "Do not use http.DefaultClient because it has no timeout."
+        - pattern: "^http\\.ListenAndServe$"
+          msg: "Use an explicit http.Server with ReadHeaderTimeout and other timeouts."
+    wrapcheck:
+      ignore-package-globs:
+        - "github.com/to-be-continuous/open-composer/internal/apperror/*"
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

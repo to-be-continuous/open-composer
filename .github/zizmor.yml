@@ -1,0 +1,4 @@
+# zizmor strict config (auto-discovered by `zizmor --persona=pedantic .github`)
+rules:
+  self-repository:
+    disable: true

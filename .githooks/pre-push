@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PROTECTED="main"
+branch="$(git rev-parse --abbrev-ref HEAD)"
+
+if [[ "$branch" == "$PROTECTED" ]]; then
+  echo "BLOCKED: direct push to '$PROTECTED' is forbidden. Use a feature branch and PR/MR."
+  exit 1
+fi

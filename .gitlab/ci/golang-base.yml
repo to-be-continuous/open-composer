@@ -1,0 +1,24 @@
+.golang-nix-base:
+  image: nixos/nix:2.28.1
+  interruptible: true
+  variables:
+    NIX_ABORT_ON_WARN: "true"
+    GOTOOLCHAIN: "local"
+    GOWORK: "off"
+    GOMODCACHE: "$CI_PROJECT_DIR/.cache/gomod"
+    GOCACHE: "$CI_PROJECT_DIR/.cache/gobuild"
+  cache:
+    key:
+      files:
+        - go.mod
+    paths:
+      - .cache/gomod
+      - .cache/gobuild
+  before_script:
+    - mkdir -p ~/.config/nix
+    - |
+      cat <<'EOF' > ~/.config/nix/nix.conf
+      experimental-features = nix-command flakes
+      abort-on-warn = true
+      accept-flake-config = true
+      EOF

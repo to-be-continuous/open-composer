@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Staged files check (silent on success)
+staged_files="$(git diff --cached --name-only --diff-filter=ACMR)"
+[[ -z "$staged_files" ]] && exit 0
+
+# 1. Block forbidden secret/local env files
+forbidden="$(printf '%s\n' "$staged_files" | grep -E '(^|/)\.env(\.local)?$|(^|/)id_(rsa|ed25519)$|\.pem$|\.key$' || true)"
+if [[ -n "$forbidden" ]]; then
+  echo "BLOCKED: forbidden sensitive file(s) staged:"
+  echo "$forbidden"
+  exit 1
+fi
+
+# 2. Scan added lines in staged diff for common API tokens / private keys
+secret_hits="$(git diff --cached --unified=0 --no-color \
+  | grep -E '^\+[^+]' \
+  | grep -nE '(ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{15,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY)' \
+  || true)"
+if [[ -n "$secret_hits" ]]; then
+  echo "BLOCKED: potential secret detected in staged changes:"
+  echo "$secret_hits"
+  exit 1
+fi
+
+# 3. Block merge conflict markers in staged changes
+conflict_hits="$(git diff --cached --unified=0 --no-color \
+  | grep -nE '^\+(<{7} |={7}$|>{7} )' \
+  || true)"
+if [[ -n "$conflict_hits" ]]; then
+  echo "BLOCKED: merge conflict markers detected in staged changes:"
+  echo "$conflict_hits"
+  exit 1
+fi

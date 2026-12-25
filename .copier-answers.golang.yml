@@ -1,0 +1,14 @@
+# Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
+_commit: 2f6813a
+_src_path: git@github.com:to-be-continuous/template-golang
+author: Pythonpoison48
+binary_cache: none
+ci_provider: both
+default_branch: main
+include_starter_code: true
+license: MIT
+min_coverage: 85
+module_path: github.com/to-be-continuous/open-composer
+project_description: Strict Go CLI project
+project_name: open-composer
+project_type: cli

@@ -1,0 +1,54 @@
+name: Go SAST, SCA, OPA, and SBOM
+
+on:
+  workflow_call: {}
+
+permissions: {}
+
+jobs:
+  security:
+    name: gosec, govulncheck, OSV, Semgrep, Conftest, and Trivy SBOM
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write  # Upload gosec, osv-scanner, and Trivy SARIF reports
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Nix and Go toolchain
+        uses: ./.github/actions/setup-nix-golang
+
+      - name: Run strict Go security gate
+        run: nix develop --command ./scripts/verify-golang.sh --security
+
+      - name: Upload gosec SARIF report
+        if: always() && hashFiles('gosec.sarif') != ''
+        uses: github/codeql-action/upload-sarif@85fbd84f16fa50e45d9220231f4d97196476e3bf  # codeql-bundle-v2.27.7
+        with:
+          sarif_file: gosec.sarif
+          category: gosec-golang
+
+      - name: Upload OSV Scanner SARIF report
+        if: always() && hashFiles('osv.sarif') != ''
+        uses: github/codeql-action/upload-sarif@85fbd84f16fa50e45d9220231f4d97196476e3bf  # codeql-bundle-v2.27.7
+        with:
+          sarif_file: osv.sarif
+          category: osv-golang
+
+      - name: Upload Trivy SARIF report
+        if: always() && hashFiles('trivy-golang.sarif') != ''
+        uses: github/codeql-action/upload-sarif@85fbd84f16fa50e45d9220231f4d97196476e3bf  # codeql-bundle-v2.27.7
+        with:
+          sarif_file: trivy-golang.sarif
+          category: trivy-golang
+
+      - name: Upload CycloneDX SBOM artifact
+        if: always() && hashFiles('sbom-golang.cdx.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: golang-sbom-cyclonedx
+          path: sbom-golang.cdx.json
+          retention-days: 30
