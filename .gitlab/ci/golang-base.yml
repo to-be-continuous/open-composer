@@ -1,6 +1,7 @@
 .golang-nix-base:
   image: nixos/nix:2.28.1
   interruptible: true
+  timeout: 20m
   variables:
     NIX_ABORT_ON_WARN: "true"
     GOTOOLCHAIN: "local"
@@ -11,6 +12,7 @@
     key:
       files:
         - go.mod
+        - go.sum
     paths:
       - .cache/gomod
       - .cache/gobuild
@@ -20,5 +22,6 @@
       cat <<'EOF' > ~/.config/nix/nix.conf
       experimental-features = nix-command flakes
       abort-on-warn = true
-      accept-flake-config = true
+      accept-flake-config = false
+      sandbox = true
       EOF

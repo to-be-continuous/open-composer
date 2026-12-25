@@ -3,5 +3,8 @@ unit:golang-race-and-build:
   stage: unit
   needs:
     - lint:golang-static-and-policy
+  coverage: '/total:\s+\(statements\)\s+(\d+\.\d+)%/'
   script:
     - nix develop --command ./scripts/verify-golang.sh --unit
+    - nix develop --command go tool cover -func=coverage.out | tail -n 1
+    - nix build --no-link

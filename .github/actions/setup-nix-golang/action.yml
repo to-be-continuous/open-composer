@@ -1,5 +1,5 @@
 name: Setup Nix and Go Cache
-description: Install Determinate Nix with strict abort-on-warn and optional binary cache
+description: Install Determinate Nix with strict sandbox, abort-on-warn, and disabled untrusted flake config
 
 runs:
   using: composite
@@ -9,4 +9,5 @@ runs:
       with:
         extra-conf: |
           abort-on-warn = true
-          accept-flake-config = true
+          accept-flake-config = false
+          sandbox = true

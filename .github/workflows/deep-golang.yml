@@ -9,6 +9,7 @@ jobs:
   deep:
     name: Bounded Native Fuzzing and Staticcheck All
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:

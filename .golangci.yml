@@ -1,4 +1,4 @@
-# Strict golangci-lint v2 configuration for open-composer (cli).
+# Strict golangci-lint v2 configuration for open-composer (hardened).
 # Schema version "2" only; do not introduce deprecated v1 keys.
 version: "2"
 
@@ -43,11 +43,18 @@ linters:
   default: none
   enable:
     # Correctness and error handling.
+    - bidichk
+    - copyloopvar
+    - durationcheck
     - errcheck
+    - errname
     - errorlint
+    - fatcontext
     - govet
+    - makezero
     - nilerr
     - nilnil
+    - reassign
     - wrapcheck
     # Resource safety and context propagation.
     - bodyclose
@@ -58,12 +65,20 @@ linters:
     # Semantic analysis and modernization.
     - exhaustive
     - gocritic
+    - intrange
+    - mirror
+    - misspell
     - modernize
+    - musttag
+    - perfsprint
     - prealloc
     - revive
     - staticcheck
     - unconvert
     - unparam
+    - usestdlibvars
+    - wastedassign
+    - whitespace
     # Security SAST.
     - gosec
     # Architecture, complexity, and AI harness hygiene.
@@ -104,6 +119,9 @@ linters:
     errcheck:
       check-type-assertions: true
       check-blank: true
+    gosec:
+      severity: low
+      confidence: low
     govet:
       enable-all: true
       disable:
@@ -135,6 +153,27 @@ linters:
               desc: "Use standard library errors and fmt.Errorf with %w."
             - pkg: "math/rand$"
               desc: "Use math/rand/v2 for non-crypto randomness or crypto/rand for security."
+            - pkg: "unsafe"
+              desc: "Unsafe memory operations are forbidden in open-composer."
+            - pkg: "crypto/md5"
+              desc: "MD5 is cryptographically broken; use SHA-256 or stronger."
+            - pkg: "crypto/sha1"
+              desc: "SHA-1 is cryptographically weak; use SHA-256 or stronger."
+            - pkg: "crypto/des"
+              desc: "DES is cryptographically broken; use AES-GCM or ChaCha20-Poly1305."
+            - pkg: "crypto/rc4"
+              desc: "RC4 is cryptographically broken; use AES-GCM or ChaCha20-Poly1305."
+            - pkg: "net/http/cgi"
+              desc: "CGI is forbidden; use net/http handlers directly."
+            - pkg: "net/http/pprof"
+              desc: "Do not expose pprof handlers on DefaultServeMux."
+        webui:
+          list-mode: lax
+          files:
+            - "**/internal/webui/**"
+          deny:
+            - pkg: "text/template"
+              desc: "Use html/template in webui for automatic HTML escaping."
     forbidigo:
       analyze-types: true
       forbid:
@@ -144,6 +183,8 @@ linters:
           msg: "Do not use http.DefaultClient because it has no timeout."
         - pattern: "^http\\.ListenAndServe$"
           msg: "Use an explicit http.Server with ReadHeaderTimeout and other timeouts."
+        - pattern: "^http\\.ListenAndServeTLS$"
+          msg: "Use an explicit http.Server with ReadHeaderTimeout and TLSConfig."
     wrapcheck:
       ignore-package-globs:
         - "github.com/to-be-continuous/open-composer/internal/apperror/*"

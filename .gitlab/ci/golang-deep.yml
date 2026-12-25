@@ -1,6 +1,7 @@
 deep:golang-fuzz-and-staticcheck:
   extends: .golang-nix-base
   stage: deep
+  timeout: 25m
   needs:
     - unit:golang-race-and-build
   variables:
